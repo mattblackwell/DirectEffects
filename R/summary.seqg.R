@@ -26,15 +26,20 @@ summary.seqg <- function(object, ...) {
   p1v <- 1L:p1
   Qr1 <- z1$qr
   R1 <- chol2inv(Qr1$qr[p1v, p1v, drop = FALSE])
-  efun1 <- if (is.null(w1)) z1$X * r1 else w1 * z1$X * r1
+  XZM <- z1$XZM[, !z1$aliased, drop = FALSE]
+  efun1 <- if (is.null(w1)) XZM * r1 else w1 * XZM * r1
 
   p2v <- 1L:p2
   Qr2 <- z2$qr
   R2 <- chol2inv(Qr2$qr[p2v, p2v, drop = FALSE])
-  efun2 <- if (is.null(w2)) z2$X * r2 else w2 * z2$X * r2
-  X <- z2$X[, !z2$aliased]
-  XZM <- z1$XZM[, !z1$aliased]
-  Fhat <- crossprod(X, XZM) / n
+  X <- z2$X[, !z2$aliased, drop = FALSE]
+  efun2 <- if (is.null(w2)) X * r2 else w2 * X * r2
+
+  ## derivative of the second-stage moments with respect to the first-stage
+  ## coefficients: nonzero only for the mediators that are blipped down.
+  ## R1 is the inverse of the summed (not averaged) cross-product, so Fhat is
+  ## a sum as well.
+  Fhat <- if (is.null(w2)) -crossprod(X, XZM) else -crossprod(X, w2 * XZM)
   Fhat[, !(colnames(XZM) %in% mv)] <- 0
 
   ghat <- t(efun2) + Fhat %*% R1 %*% t(efun1)
